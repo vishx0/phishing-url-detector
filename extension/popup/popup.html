@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Phishing URL Detector</title>
+    <style>
+        body {
+            width: 300px;
+            font-family: Arial, sans-serif;
+            margin: 10px;
+        }
+        h2 {
+            color: #333;
+            text-align: center;
+        }
+        .status {
+            padding: 15px;
+            border-radius: 5px;
+            text-align: center;
+            font-weight: bold;
+            margin: 15px 0;
+        }
+        .safe {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .phishing {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .unknown {
+            background-color: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeaa7;
+        }
+        .details {
+            font-size: 14px;
+        }
+        .details div {
+            margin: 8px 0;
+        }
+        .label {
+            font-weight: bold;
+            display: inline-block;
+            width: 100px;
+        }
+        .button {
+            display: block;
+            width: 100%;
+            padding: 10px;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            text-align: center;
+            text-decoration: none;
+        }
+        .button:hover {
+            background-color: #0056b3;
+        }
+    </style>
+</head>
+<body>
+    <h2>URL Safety Check</h2>
+    <div id="status" class="status unknown">
+        Checking...
+    </div>
+    <div class="details" id="details">
+        <div><span class="label">URL:</span> <span id="url-display">Loading...</span></div>
+        <div><span class="label">Status:</span> <span id="status-text">-</span></div>
+        <div><span class="label">Phishing Risk:</span> <span id="risk-percentage">-</span></div>
+        <div><span class="label">Confidence:</span> <span id="confidence-text">-</span></div>
+    </div>
+    <button class="button" id="refresh-btn">Refresh Check</button>
+
+    <script>
+        // Get current tab URL
+        function getCurrentTabUrl(callback) {
+            chrome.tabs.query({active: true, currentWindow: true}, function(tabs) {
+                if (tabs.length > 0) {
+                    callback(tabs[0].url);
+                }
+            });
+        }
+
+        // Check URL for phishing
+        function checkUrlPhishing(url) {
+            fetch('http://localhost:8000/api/predict/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({url: url})
+            })
+            .then(response => response.json())
+            .then(data => {
+                updateUI(data);
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                document.getElementById('status').textContent = 'Error checking URL';
+                document.getElementById('status').className = 'status unknown';
+                document.getElementById('details').innerHTML = '<div><span class="label">Error:</span> Failed to connect to safety service</div>';
+            });
+        }
+
+        // Update UI with results
+        function updateUI(data) {
+            const statusDiv = document.getElementById('status');
+            const urlDisplay = document.getElementById('url-display');
+            const statusText = document.getElementById('status-text');
+            const riskPercentage = document.getElementById('risk-percentage');
+            const confidenceText = document.getElementById('confidence-text');
+            
+            urlDisplay.textContent = data.url;
+            statusText.textContent = data.is_phishing ? 'PHISHING DETECTED' : 'SAFE';
+            riskPercentage.textContent = (data.phishing_probability * 100).toFixed(1) + '%';
+            confidenceText.textContent = data.confidence;
+            
+            if (data.is_phishing) {
+                statusDiv.className = 'status phishing';
+            } else {
+                statusDiv.className = 'status safe';
+            }
+            statusDiv.textContent = data.is_phishing ? 'WARNING: Phishing Detected' : 'URL Appears Safe';
+        }
+
+        // Initialize popup
+        document.addEventListener('DOMContentLoaded', function() {
+            getCurrentTabUrl(function(url) {
+                checkUrlPhishing(url);
+            });
+            
+            document.getElementById('refresh-btn').addEventListener('click', function() {
+                getCurrentTabUrl(function(url) {
+                    checkUrlPhishing(url);
+                });
+            });
+        });
+    </script>
+</body>
+</html>

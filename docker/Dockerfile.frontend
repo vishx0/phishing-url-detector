@@ -1,0 +1,23 @@
+# Use Node.js runtime as base image
+FROM node:18-alpine
+
+# Set working directory
+WORKDIR /app
+
+# Copy package files
+COPY dashboard/package*.json ./
+
+# Install dependencies
+RUN npm ci
+
+# Copy the rest of the frontend application
+COPY dashboard/ .
+
+# Build the React application
+RUN npm run build
+
+# Use nginx to serve the built app
+FROM nginx:alpine
+COPY --from=0 /app/dist /usr/share/nginx/html
+EXPOSE 80
+CMD ["nginx", "-g", "daemon off;"]
